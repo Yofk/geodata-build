@@ -23,11 +23,18 @@ jobs:
         run: |
           echo "update_version=$(date -d '+8 hours' +%Y-%m-%d)" >> "${GITHUB_ENV}"
           echo "singbox_core_release_version=$(curl -fsSL https://api.github.com/repos/reF1nd/sing-box/tags?per_page=100 | jq -r '.[].name' | grep -P '^v?[0-9]+\.[0-9]+\.[0-9]+-reF1nd.*' | head -n 1 | awk -F'[v.-]' '{print $2"."$3".0"}')" >> "${GITHUB_ENV}"
-          echo "singbox_core_latest_version=$(curl -fsSL https://raw.githubusercontent.com/reF1nd/sing-box-docs/reF1nd-main/content/docs/configuration/rule-set/source-format.mdx | awk '/\* [0-9]/ {last=$0} END {print last}' | sed -n 's/.*\([0-9]\+\.[0-9]\+\.[0-9]\+\).*/\1/p')" >> "${GITHUB_ENV}"
-          echo "singbox_core_compatible_version=$(curl -fsSL https://raw.githubusercontent.com/reF1nd/sing-box-docs/reF1nd-main/content/docs/configuration/rule-set/source-format.mdx | awk '/\* [0-9]/{lines[++count]=$0} END{print lines[count-1]}' | sed -n 's/.*\([0-9]\+\.[0-9]\+\.[0-9]\+\).*/\1/p')" >> "${GITHUB_ENV}"
-          echo "singbox_rules_latest_version=$(curl -fsSL https://raw.githubusercontent.com/reF1nd/sing-box-docs/reF1nd-main/content/docs/configuration/rule-set/source-format.mdx | awk '/\* [0-9]/ {last=$0} END {print last}' | sed -n 's/^* \([0-9]\+\):.*/\1/p')" >> "${GITHUB_ENV}"
-          echo "singbox_rules_compatible_version=$(curl -fsSL https://raw.githubusercontent.com/reF1nd/sing-box-docs/reF1nd-main/content/docs/configuration/rule-set/source-format.mdx | awk '/\* [0-9]/{lines[++count]=$0} END{print lines[count-1]}' | sed -n 's/^* \([0-9]\+\):.*/\1/p')" >> "${GITHUB_ENV}"
-          echo "domains_download_url=https://github.com/DustinWin/domain-list-custom/releases/download/domains" >> "${GITHUB_ENV}"
+          # 版本表取自 sing-box 官方文档源仓库（upstream 的地址失效时由 .sync/apply-custom.py 接管）
+          _sf="$(curl -fsSL https://raw.githubusercontent.com/reF1nd/sing-box-docs/reF1nd-main/content/docs/configuration/rule-set/source-format.mdx)"
+          _ver="$(grep -E '^\* [0-9]+: ' <<<"$_sf")"
+          if [ -z "$_ver" ]; then
+            echo "ERROR: no rule-set version table found in https://raw.githubusercontent.com/reF1nd/sing-box-docs/reF1nd-main/content/docs/configuration/rule-set/source-format.mdx" >&2
+            exit 1
+          fi
+          echo "singbox_core_latest_version=$(tail -n 1 <<<"$_ver" | sed -n 's/.*\([0-9]\+\.[0-9]\+\.[0-9]\+\).*/\1/p')" >> "${GITHUB_ENV}"
+          echo "singbox_core_compatible_version=$(tail -n 2 <<<"$_ver" | head -n 1 | sed -n 's/.*\([0-9]\+\.[0-9]\+\.[0-9]\+\).*/\1/p')" >> "${GITHUB_ENV}"
+          echo "singbox_rules_latest_version=$(tail -n 1 <<<"$_ver" | sed -n 's/^\* \([0-9]\+\):.*/\1/p')" >> "${GITHUB_ENV}"
+          echo "singbox_rules_compatible_version=$(tail -n 2 <<<"$_ver" | head -n 1 | sed -n 's/^\* \([0-9]\+\):.*/\1/p')" >> "${GITHUB_ENV}"
+          echo "domains_download_url=https://github.com/Yofk/domain-list-custom/releases/download/domains" >> "${GITHUB_ENV}"
           echo "ips_download_url=https://github.com/DustinWin/geoip/releases/download/ips" >> "${GITHUB_ENV}"
         shell: bash
 
@@ -37,7 +44,7 @@ jobs:
       - name: Checkout `DustinWin/domain-list-custom`
         uses: actions/checkout@v7
         with:
-          repository: DustinWin/domain-list-custom
+          repository: Yofk/domain-list-custom
           path: custom
 
       - name: Checkout `v2fly/domain-list-community`
